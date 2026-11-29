@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Gastos">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+<title>Gastos</title>
+</head>
+<body>
+
+<main id="app">
+  <header class="topbar">
+    <div class="month-nav">
+      <button id="prevMonth" aria-label="Mes anterior">‹</button>
+      <h1 id="monthLabel"></h1>
+      <button id="nextMonth" aria-label="Mes siguiente">›</button>
+    </div>
+  </header>
+
+  <!-- Lista -->
+  <section id="view-list" class="view">
+    <div class="hero">
+      <div class="hero-label">Total del mes</div>
+      <div class="hero-amount" id="heroTotal">—</div>
+      <div class="hero-sub" id="heroSub"></div>
+    </div>
+    <div class="search"><input id="search" type="search" placeholder="Buscar" enterkeyhint="search"></div>
+    <div id="list"></div>
+  </section>
+
+  <!-- Resumen -->
+  <section id="view-summary" class="view hidden">
+    <div class="card">
+      <h2>Por categoría</h2>
+      <div id="catBars"></div>
+    </div>
+    <div class="card">
+      <h2>Últimos 6 meses</h2>
+      <div id="monthBars" class="monthbars"></div>
+    </div>
+    <div class="card stats" id="stats"></div>
+  </section>
+
+  <!-- Ajustes -->
+  <section id="view-settings" class="view hidden">
+    <div class="card">
+      <h2>Moneda</h2>
+      <select id="currency">
+        <option value="ARS">Peso argentino (ARS)</option>
+        <option value="USD">Dólar (USD)</option>
+        <option value="EUR">Euro (EUR)</option>
+        <option value="BRL">Real (BRL)</option>
+        <option value="CLP">Peso chileno (CLP)</option>
+        <option value="UYU">Peso uruguayo (UYU)</option>
+      </select>
+    </div>
+    <div class="card">
+      <h2>Datos</h2>
+      <button class="row-btn" id="exportCsv">Exportar CSV (Excel)</button>
+      <button class="row-btn" id="exportJson">Copia de seguridad (.json con fotos)</button>
+      <button class="row-btn" id="importJson">Restaurar copia de seguridad</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+      <button class="row-btn danger" id="wipe">Borrar todos los datos</button>
+      <p class="hint" id="storageInfo"></p>
+    </div>
+    <div class="card">
+      <h2>Instalar en el iPhone</h2>
+      <p class="hint">En Safari tocá <b>Compartir</b> → <b>Añadir a pantalla de inicio</b>. Se abre como app a pantalla completa y funciona sin conexión (salvo el autocompletado OCR la primera vez).</p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabbar">
+  <button data-tab="list" class="active"><span class="ico">🧾</span><span>Gastos</span></button>
+  <button id="addBtn" class="add" aria-label="Nuevo gasto">+</button>
+  <button data-tab="summary"><span class="ico">📊</span><span>Resumen</span></button>
+  <button data-tab="settings"><span class="ico">⚙️</span><span>Ajustes</span></button>
+</nav>
+
+<!-- Hoja de alta/edición -->
+<div id="backdrop" class="backdrop hidden"></div>
+<div id="sheet" class="sheet hidden" role="dialog" aria-modal="true">
+  <div class="sheet-head">
+    <button id="cancelBtn" class="link">Cancelar</button>
+    <strong id="sheetTitle">Nuevo gasto</strong>
+    <button id="saveBtn" class="link bold">Guardar</button>
+  </div>
+  <div class="sheet-body">
+    <div class="amount-wrap">
+      <span id="curSymbol">$</span>
+      <input id="fAmount" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00">
+    </div>
+
+    <label class="lbl">Categoría</label>
+    <div id="catChips" class="chips"></div>
+
+    <label class="lbl">Fecha</label>
+    <input id="fDate" type="date">
+
+    <label class="lbl">Nota</label>
+    <input id="fNote" type="text" placeholder="Ej: Supermercado Día" autocomplete="off">
+
+    <label class="lbl">Medio de pago</label>
+    <select id="fMethod">
+      <option>Efectivo</option>
+      <option>Débito</option>
+      <option>Crédito</option>
+      <option>Transferencia</option>
+      <option>Mercado Pago</option>
+      <option>Otro</option>
+    </select>
+
+    <label class="lbl">Comprobante</label>
+    <div id="receiptBox" class="receipt-box">
+      <div class="receipt-actions">
+        <button id="scanBtn" class="big">📷 Escanear</button>
+        <button id="galleryBtn" class="big alt">🖼️ Galería</button>
+      </div>
+      <div id="receiptPreview" class="receipt-preview hidden">
+        <img id="receiptImg" alt="Comprobante">
+        <div class="receipt-btns">
+          <button id="ocrBtn" class="small">✨ Autocompletar (OCR)</button>
+          <button id="viewBtn" class="small alt">Ver</button>
+          <button id="rmImgBtn" class="small danger">Quitar</button>
+        </div>
+        <div id="ocrStatus" class="hint"></div>
+      </div>
+    </div>
+    <input type="file" id="camInput" accept="image/*" capture="environment" hidden>
+    <input type="file" id="galInput" accept="image/*" hidden>
+
+    <button id="deleteBtn" class="row-btn danger hidden">Eliminar gasto</button>
+    <div class="spacer"></div>
+  </div>
+</div>
+
+<!-- Visor de comprobante -->
+<div id="viewer" class="viewer hidden">
+  <button id="closeViewer" aria-label="Cerrar">✕</button>
+  <img id="viewerImg" alt="Comprobante">
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
